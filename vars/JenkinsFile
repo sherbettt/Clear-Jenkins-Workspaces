@@ -1,0 +1,98 @@
+pipeline {
+    agent none
+
+    environment {
+        MAIN_BRANCH = "main"
+        REPO_URL = 'https://gitlab.com/<your_project_folder>/clear-jenkins-workspaces.git'
+    }
+
+    stages {
+        stage('Debug vars') {
+            steps {
+                echo "MAIN_BRANCH = ${env.MAIN_BRANCH}"
+                echo "REPO_URL = ${env.REPO_URL}"
+                // "Jenkins.instance.getItemByFullName("BUILD_runtel_dialog").updateNextBuildNumber(1)" - для сброса  BUILD_NUMBER
+            }
+        }
+
+        stage("CLear ALL WS") {
+            matrix {
+                axes {
+                    axis {
+                        name 'NODE'
+                        values 'node1', 'node2', 'node3'
+                    }
+                }
+                agent {
+                    node {
+                        label "${NODE}"
+                    }
+                }
+                stages {
+                    stage('Очистка WORKSPACE') {
+                        steps {
+                            script {
+                                def thresholdKB = 2000000
+
+                                def freeSpaceKB = sh(
+                                    script: "df /tmp --output=avail | tail -1 | tr -d ' '",
+                                    returnStdout: true
+                                ).trim().toInteger()
+
+                                def freeSpaceHuman = sh(
+                                    script: "df --si -h /tmp --output=avail | tail -1 | tr -d ' '",
+                                    returnStdout: true
+                                ).trim()
+
+                                echo "Нода: ${env.NODE}, WORKSPACE: ${env.WORKSPACE}"
+                                echo "Свободное место: ${freeSpaceHuman} = ${freeSpaceKB} KB"
+
+                                if (freeSpaceKB < thresholdKB) {
+                                    echo "⚠️ Мало места (${freeSpaceHuman}) на ${env.NODE}, очищаем WORKSPACE ${env.WORKSPACE} ⚠️"
+                                    sh """
+                                    rm -rf ${env.WORKSPACE}/*
+                                    ls -alF ${env.WORKSPACE}
+                                    """
+                                    echo "✅ WORKSPACE очищен"
+                                } else {
+                                    echo "Проверка места пройдена на ${env.NODE}, очистка не требуется"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+    }
+
+    post {
+        always {
+            script {
+                def statusIcon = currentBuild.currentResult == 'SUCCESS' ? '🟢'
+                                : (currentBuild.currentResult == 'FAILURE' ? '🔴' : '🟡')
+                def message = "${statusIcon} Сборка ${env.JOB_NAME} #${env.BUILD_NUMBER} завершена со статусом ${currentBuild.currentResult}!
+
+                node () {
+                    withCredentials([
+                        string(credentialsId: 'TGbotSecret', variable: 'TOKEN'),
+                        string(credentialsId: 'TGChatID', variable: 'CHAT_ID')
+                    ]) {
+                        sh "curl -s -X POST https://api.telegram.org/bot${TOKEN}/sendMessage -d chat_id=${CHAT_ID} -d text='${message}'"
+                    }
+                }
+            }
+        }
+        success {
+            echo '🟢 Сборка завершена успешно!'
+        }
+        failure {
+            echo '🔴 Сборка провалилась!'
+        }
+    }
+
+}
+
+
+
+
