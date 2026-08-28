@@ -96,13 +96,13 @@ pipeline {
                         default:
                             message = "🟠 Сборка ${env.JOB_NAME} #${env.BUILD_NUMBER} завершена со статусом ${status}!"
                     }
-
                     sendTelegramMessage(message)
                     echo message
+
                 } else {
-                    echo "🟢 Сборка ${env.JOB_NAME} #${env.BUILD_NUMBER} завершена успешно!"
-                    //message = "🟢 Сборка ${env.JOB_NAME} #${env.BUILD_NUMBER} завершена успешно (сообщение в Telegram не отправлено)"
-                    //echo message
+                    message = "🟢 Сборка ${env.JOB_NAME} #${env.BUILD_NUMBER} завершена успешно! ${status}"
+                    echo message
+                    //sendTelegramMessage(message)
                 }
             }
         }
