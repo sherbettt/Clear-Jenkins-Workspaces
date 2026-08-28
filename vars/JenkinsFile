@@ -69,9 +69,90 @@ pipeline {
     post {
         always {
             script {
+                // Вспомогательная функция внутри post — отправка сообщения в Telegram
+                def sendTelegramMessage = { String msg ->
+                    node() {
+                        withCredentials([
+                            string(credentialsId: 'TGbotSecret', variable: 'TOKEN'),
+                            string(credentialsId: 'TGChatID', variable: 'CHAT_ID')
+                        ]) {
+                            sh "curl -s -X POST https://api.telegram.org/bot${TOKEN}/sendMessage -d chat_id=${CHAT_ID} -d text='${msg}'"
+                        }
+                    }
+                }
+
+                // Отправляем уведомление в Telegram только при НЕ успешном результате
+                def status = currentBuild.currentResult
+                def message
+
+                if (status != 'SUCCESS') {
+                    switch (status) {
+                        case 'FAILURE':
+                            message = "🔴 Сборка ${env.JOB_NAME} #${env.BUILD_NUMBER} провалилась! ${status}"
+                            break
+                        case 'UNSTABLE':
+                            message = "🟡 Сборка ${env.JOB_NAME} #${env.BUILD_NUMBER} нестабильна! ${status}"
+                            break
+                        default:
+                            message = "🟠 Сборка ${env.JOB_NAME} #${env.BUILD_NUMBER} завершена со статусом ${status}!"
+                    }
+
+                    sendTelegramMessage(message)
+                    echo message
+                } else {
+                    echo "🟢 Сборка ${env.JOB_NAME} #${env.BUILD_NUMBER} завершена успешно!"
+                    //message = "🟢 Сборка ${env.JOB_NAME} #${env.BUILD_NUMBER} завершена успешно (сообщение в Telegram не отправлено)"
+                    //echo message
+                }
+            }
+        }
+    }
+
+    /*
+    post {
+        always {
+            script {
+                // Вспомогательная функция внутри post — отправка сообщения в Telegram
+                def sendTelegramMessage = { String msg ->
+                    node() {
+                        withCredentials([
+                            string(credentialsId: 'TGbotSecret', variable: 'TOKEN'),
+                            string(credentialsId: 'TGChatID', variable: 'CHAT_ID')
+                        ]) {
+                            sh "curl -s -X POST https://api.telegram.org/bot${TOKEN}/sendMessage -d chat_id=${CHAT_ID} -d text='${msg}'"
+                        }
+                    }
+                }
+
+                // Разделяем текст сообщения в зависимости от результата сборки
+                def status = currentBuild.currentResult
+                def message
+                switch (status) {
+                    case 'SUCCESS':
+                        message = "🟢 Сборка ${env.JOB_NAME} #${env.BUILD_NUMBER} завершена успешно! ${currentBuild.currentResult}"
+                        break
+                    case 'FAILURE':
+                        message = "🔴 Сборка ${env.JOB_NAME} #${env.BUILD_NUMBER} провалилась! ${currentBuild.currentResult}"
+                        break
+                    case 'UNSTABLE':
+                        message = "🟡 Сборка ${env.JOB_NAME} #${env.BUILD_NUMBER} нестабильна!"
+                        break
+                    default:
+                        message = "🟠 Сборка ${env.JOB_NAME} #${env.BUILD_NUMBER} завершена со статусом ${status}!"
+                }
+
+                sendTelegramMessage(message)
+                echo message
+            }
+        }
+    }
+
+    post {
+        always {
+            script {
                 def statusIcon = currentBuild.currentResult == 'SUCCESS' ? '🟢'
                                 : (currentBuild.currentResult == 'FAILURE' ? '🔴' : '🟡')
-                def message = "${statusIcon} Сборка ${env.JOB_NAME} #${env.BUILD_NUMBER} завершена со статусом ${currentBuild.currentResult}!
+                def message = "${statusIcon} Сборка ${env.JOB_NAME} #${env.BUILD_NUMBER} завершена со статусом ${currentBuild.currentResult}!  https://gitlab.runtel.org/runtel/clear-jenkins-workspaces"
 
                 node () {
                     withCredentials([
@@ -90,6 +171,8 @@ pipeline {
             echo '🔴 Сборка провалилась!'
         }
     }
+    */
+
 
 }
 
